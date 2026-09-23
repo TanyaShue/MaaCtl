@@ -199,7 +199,9 @@ maactl [global flags] <group> [subcommand] [arguments] [flags]
 ### 6.3 `run node <node-name>`
 
 直接把节点名作为 `PostTask` 的 entry。资源来源可以是 PI 资源（`-r`）或 `--path` 指定的资源根目录
-（可重复，可叠加 `--overlay`）。加载后通过 `GetNodeList` 校验节点存在，不存在即失败。
+（可重复，可叠加 `--overlay`）。入口不做预校验：`--override` 可以在本次运行里定义资源中并不存在
+的节点，所以"节点是否存在"由 MaaFramework 在运行时报出（不存在即以退出码 6 失败），`--dry-run`
+下不会检查。
 
 ## 7. Option 语义
 

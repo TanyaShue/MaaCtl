@@ -199,8 +199,8 @@ maactl run -n <node-name>           # 等价 run node
 在任何平台上都会出现在帮助里，方便同一份脚本跨平台复用；不属于当前平台的控制器类型不会被创建，
 而是直接报错并列出本平台支持的控制器类型（`pi validate` 也会对其给出警告）。
 
-`-pa/--path` 与 `-ol/--overlay` 只在 `run node` 生效；`run task`/`run preset` 会接受这两个
-选项但不读取它们（`run task`/`run preset` 的资源来源仍是 `-r`/`--resource`）。
+`-pa/--path` 只在 `run node` 生效；`run task`/`run preset` 会接受但不读取它（两者的资源来源仍是
+`-r`/`--resource`）。`-ol/--overlay` 对 `run` 的每个子命令都生效，在所选资源之后追加加载。
 
 ### 停止与超时
 
