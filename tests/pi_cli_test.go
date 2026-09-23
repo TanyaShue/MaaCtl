@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,6 +53,23 @@ const piFixtureBody = `{
 func piFixture(t *testing.T) string {
 	t.Helper()
 	return writeProject(t, piFixtureBody)
+}
+
+// runnableControllerTypes is the set of controller types MaaFramework can
+// create on this host. `pi info` reports it so scripts can tell which
+// controllers a project may declare, so the whole set is asserted rather than
+// just its length.
+func runnableControllerTypes() []string {
+	switch runtime.GOOS {
+	case "windows":
+		return []string{"Adb", "Win32", "Gamepad"}
+	case "darwin":
+		return []string{"Adb", "MacOS", "PlayCover"}
+	case "linux":
+		return []string{"Adb", "Linux"}
+	default:
+		return []string{"Adb"}
+	}
 }
 
 // TestPISubcommandsRun pins the command surface replacing the old
@@ -133,7 +152,7 @@ func TestPITasksFilters(t *testing.T) {
 	if _, err := runCLI("pi", "tasks", "-f", path, "--group", "missing"); err != nil {
 		t.Errorf("unknown group filter should return an empty table, got %v", err)
 	}
-	if out, err := runCLI("pi", "tasks", "-f", path, "--group", "missing"); err != nil || !strings.Contains(out, "no data") && !strings.Contains(out, "无数据") {
+	if out, err := runCLI("pi", "tasks", "-f", path, "--group", "missing"); err != nil || !strings.Contains(out, "no data") {
 		t.Errorf("empty group filter output = %q, err = %v", out, err)
 	}
 }
@@ -304,8 +323,11 @@ func TestPIQueryCommandsJSON(t *testing.T) {
 		if info.Controllers != 2 || info.Resources != 2 || info.Tasks != 2 || info.Groups != 1 || info.Options != 2 || info.Presets != 1 || info.Settings != 1 {
 			t.Errorf("info counts = %+v", info)
 		}
-		if len(info.RunnableTypes) == 0 || info.Telemetry {
-			t.Errorf("info runtime fields = %+v", info)
+		if want := runnableControllerTypes(); !slices.Equal(info.RunnableTypes, want) {
+			t.Errorf("runnable_controller_types = %v, want %v", info.RunnableTypes, want)
+		}
+		if info.Telemetry {
+			t.Errorf("telemetry = true, want false for a project that declares none")
 		}
 	})
 
@@ -453,7 +475,7 @@ func TestPITableAlignment(t *testing.T) {
 	if err := table.Print(&buf, []string{"name"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "no data") && !strings.Contains(buf.String(), "无数据") {
+	if !strings.Contains(buf.String(), "no data") {
 		t.Fatalf("empty table = %q", buf.String())
 	}
 }

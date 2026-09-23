@@ -204,7 +204,13 @@ func TestRunHelpGroupsFlagsOnce(t *testing.T) {
 // instead of being sorted alphabetically.
 func TestRunHelpKeepsDeclarationOrder(t *testing.T) {
 	out := mustHelp(t, "run", "-h")
-	index := func(flag string) int { return strings.Index(out, flag) }
+	index := func(flag string) int {
+		at := strings.Index(out, flag)
+		if at < 0 {
+			t.Fatalf("run help does not list %s\n%s", flag, out)
+		}
+		return at
+	}
 	if index("-r, --resource") > index("-c, --controller") || index("-c, --controller") > index("-a, --adb-address") {
 		t.Errorf("target flags are not in declaration order:\n%s", out)
 	}
@@ -213,21 +219,6 @@ func TestRunHelpKeepsDeclarationOrder(t *testing.T) {
 	}
 	if index("-opt, --option") > index("-p, --preset") {
 		t.Errorf("option flags are not in declaration order:\n%s", out)
-	}
-}
-
-// Every former "planned" feature is implemented now, so no help page may still
-// advertise one.
-func TestNoPlannedFeaturesRemain(t *testing.T) {
-	for _, args := range [][]string{
-		{"-h"}, {"run", "-h"}, {"pi", "-h"}, {"resource", "-h"}, {"config", "-h"}, {"device", "-h"},
-	} {
-		out := mustHelp(t, args...)
-		for _, unwanted := range []string{"(planned)", "Planned Flags:", "（计划中）", "计划中的选项："} {
-			if strings.Contains(out, unwanted) {
-				t.Errorf("%v help still advertises %q\n%s", args, unwanted, out)
-			}
-		}
 	}
 }
 

@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"path/filepath"
 	"runtime"
 	"testing"
 
@@ -63,7 +62,7 @@ func TestPlatformHostMatchesTheBuild(t *testing.T) {
 			t.Errorf("Host() = %s on arm64", host.ID())
 		}
 	}
-	if filepath.Base(host.FrameworkLibrary()) == "" {
-		t.Error("the host platform must name a framework library")
-	}
+	// The library names themselves are pinned per platform by
+	// TestPlatformNamesLibraries; this test only has to show that Host() maps
+	// this build's GOOS/GOARCH onto the platform whose names those are.
 }

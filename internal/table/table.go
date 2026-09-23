@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"maactl/internal/i18n"
 	"maactl/internal/output"
 
 	"github.com/mattn/go-runewidth"
@@ -15,7 +16,7 @@ import (
 // Chinese names align with Latin text and digits. Empty values render as "-",
 // ANSI color sequences are not counted as width, cells beyond the last header
 // are dropped, the caller's rows are never modified, and an empty row set
-// renders a placeholder.
+// renders a placeholder in the active help language.
 func Print(out io.Writer, headers []string, rows [][]string) error {
 	// Use terminal cell widths so Chinese names align with Latin text and digits.
 	width := runewidth.NewCondition()
@@ -64,7 +65,8 @@ func Print(out io.Writer, headers []string, rows [][]string) error {
 		writeRow(row)
 	}
 	if len(rows) == 0 {
-		result.WriteString("（无数据）\n")
+		result.WriteString(i18n.Text("no data", "（无数据）"))
+		result.WriteByte('\n')
 	}
 	_, err := io.WriteString(out, result.String())
 	return err

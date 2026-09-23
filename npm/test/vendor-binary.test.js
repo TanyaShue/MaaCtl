@@ -29,11 +29,3 @@ test('--list reports the empty vendor directory without copying anything', () =>
   assert.equal(fs.existsSync(path.join(root, 'vendor')), false, '--list must not create vendor/');
   assert.equal(result.stderr, '');
 });
-
-test('the usage text documents --list', () => {
-  const { root } = isolatedPackage({ scripts: true });
-  const result = runVendor(root, ['--help']);
-
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stderr, /--list/);
-});

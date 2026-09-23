@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -66,9 +68,11 @@ func TestRunDryRunJSONSummary(t *testing.T) {
 	if summary["status"] != "DryRun" {
 		t.Errorf("status = %#v, want DryRun", summary["status"])
 	}
-	paths, ok := summary["resource_paths"].([]any)
-	if !ok || len(paths) == 0 {
-		t.Errorf("resource_paths = %#v", summary["resource_paths"])
+	// resource_paths is the field scripts read to find the resource on disk: the
+	// interface's relative path resolved against the interface file's directory.
+	wantPaths := []any{filepath.Join(filepath.Dir(path), "resource", "base")}
+	if !reflect.DeepEqual(summary["resource_paths"], wantPaths) {
+		t.Errorf("resource_paths = %#v, want %#v", summary["resource_paths"], wantPaths)
 	}
 }
 
