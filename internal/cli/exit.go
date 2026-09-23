@@ -45,6 +45,24 @@ func exitErrorf(code int, format string, args ...any) error {
 	return &ExitError{Code: code, Err: fmt.Errorf(format, args...)}
 }
 
+// isTaskFailure reports whether err describes a task that ran and finished
+// unsuccessfully, which is the only kind of failure `run preset
+// --continue-on-error` is allowed to skip.
+//
+// Everything else is not a task failure: an interrupt (Ctrl+C) means the user
+// asked for the whole run to stop, a timeout means the run exhausted the limit
+// it was given, and a usage, resource, controller, pretask, or internal error
+// describes a problem the next preset entry would hit just as well. Continuing
+// after any of those would hide the reason the run ended from the caller and
+// from the exit code.
+func isTaskFailure(err error) bool {
+	var exit *ExitError
+	if !errors.As(err, &exit) {
+		return false
+	}
+	return exit.Code == ExitTask
+}
+
 // withExitCode attaches a code to an error unless it already carries one.
 func withExitCode(code int, err error) error {
 	if err == nil {

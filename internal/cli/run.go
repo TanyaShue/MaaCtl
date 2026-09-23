@@ -150,9 +150,13 @@ func newRunPresetCommand(global *GlobalOptions, opt *runOptions) *cobra.Command 
 		Aliases: []string{"p"},
 		Short:   i18n.Text("Run every enabled task of a preset", "运行 preset 中所有启用的 task"),
 		Long: i18n.Text(`Runs the preset's tasks in declaration order, stopping at the first failure unless
--k/--continue-on-error is set. Command-line option values override the preset's,
-but only for options the task actually references.`, `按声明顺序运行 preset 中的 task；除非指定 -k/--continue-on-error，否则遇到第一个
-失败即停止。命令行配置项只覆盖该 task 真正引用的同名配置项。`),
+-k/--continue-on-error is set. The flag covers a task that ran and failed: an
+interrupt, a timeout, or a problem with the selection, resource, controller, or
+pretask ends the run with its own exit code instead. Command-line option values
+override the preset's, but only for options the task actually references.`, `按声明顺序运行 preset 中的 task；除非指定 -k/--continue-on-error，否则遇到第一个
+失败即停止。-k 只覆盖“task 运行后失败”这一种情况：中断、超时，以及选择、资源、
+控制器、pretask 的问题都会按各自的退出码结束整次运行。命令行配置项只覆盖该 task
+真正引用的同名配置项。`),
 		Example: `  maactl run preset 刷日常 -e off`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -260,7 +264,7 @@ func addControlFlags(flags *pflag.FlagSet, opt *runOptions) {
 	flags.BoolVar(&opt.requireHash, "require-resource-hash", false, i18n.Text("fail when resource.hash does not match", "resource.hash 不匹配时失败"))
 	flags.BoolVar(&opt.noAgent, "no-agent", false, i18n.Text("do not start declared agents", "不启动声明的 agent"))
 	flags.StringVar(&opt.agentLog, "agent-log", "term", i18n.Text("term, off, or a directory for one log per agent", "term、off 或目录（每个 agent 一个日志）"))
-	flags.BoolVarP(&opt.continueOnError, "continue-on-error", "k", false, i18n.Text("keep running preset tasks after a failure", "preset 中某个 task 失败后继续"))
+	flags.BoolVarP(&opt.continueOnError, "continue-on-error", "k", false, i18n.Text("keep running preset tasks after a task failure", "preset 中某个 task 失败后继续（中断等其它错误仍会终止）"))
 }
 
 // preparedRun is everything needed to execute one entry: the selected entities,
@@ -598,21 +602,20 @@ func runPreset(global *GlobalOptions, name string, opt runOptions) error {
 		}
 		fmt.Fprintf(os.Stderr, "── preset %s: task %s ──\n", preset.Name, entry.Name)
 		prepared, err := prepareTaskRun(global, project, config, configPath, opt, entry.Name, entry)
-		if err != nil {
-			if !opt.continueOnError {
-				return err
-			}
-			fmt.Fprintf(os.Stderr, "task %s failed: %v\n", entry.Name, err)
-			failures = append(failures, entry.Name)
+		if err == nil {
+			err = executeRun(prepared)
+		}
+		if err == nil {
 			continue
 		}
-		if err := executeRun(prepared); err != nil {
-			if !opt.continueOnError {
-				return err
-			}
-			fmt.Fprintf(os.Stderr, "task %s failed: %v\n", entry.Name, err)
-			failures = append(failures, entry.Name)
+		// --continue-on-error keeps the preset going after a task failure; any
+		// other outcome (interrupt, timeout, bad selection, resource, controller,
+		// pretask) ends the run with its own exit code.
+		if !opt.continueOnError || !isTaskFailure(err) {
+			return err
 		}
+		fmt.Fprintf(os.Stderr, "task %s failed: %v\n", entry.Name, err)
+		failures = append(failures, entry.Name)
 	}
 	if len(failures) > 0 {
 		return exitErrorf(ExitTask, "preset %q finished with failures: %s", preset.Name, pi.Join(failures))

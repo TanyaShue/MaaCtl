@@ -2,10 +2,13 @@ package tests
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"strings"
 	"testing"
+
+	"maactl/internal/cli"
 )
 
 // runCLIRedirect runs the CLI while capturing the writes `run` makes directly to
@@ -66,6 +69,34 @@ func TestRunDryRunJSONSummary(t *testing.T) {
 	paths, ok := summary["resource_paths"].([]any)
 	if !ok || len(paths) == 0 {
 		t.Errorf("resource_paths = %#v", summary["resource_paths"])
+	}
+}
+
+// presetContinuationBody is a preset whose first entry names a task the
+// interface does not declare, followed by one it does.
+const presetContinuationBody = `{
+	"interface_version": 2,
+	"name": "demo",
+	"version": "v1.2.3",
+	"controller": [{"name": "Android", "type": "Adb"}],
+	"resource": [{"name": "base", "path": ["resource/base"]}],
+	"task": [{"name": "打开游戏", "entry": "启动游戏"}],
+	"preset": [{"name": "P", "task": [{"name": "不存在的任务"}, {"name": "打开游戏"}]}]
+}`
+
+// TestPresetContinueOnErrorStopsOnNonTaskFailures pins the -k contract: the flag
+// covers a task that ran and failed, so an entry naming a task the interface
+// does not declare ends the run with the usage code instead of being skipped,
+// and the remaining entries never start.
+func TestPresetContinueOnErrorStopsOnNonTaskFailures(t *testing.T) {
+	path := writeProject(t, presetContinuationBody)
+	_, stderr, err := runCLIRedirect(t, "run", "preset", "P", "-if", path, "-k", "-e", "off")
+	var exit *cli.ExitError
+	if !errors.As(err, &exit) || exit.Code != cli.ExitUsage {
+		t.Fatalf("run preset -k = %v, want exit code %d\n%s", err, cli.ExitUsage, stderr)
+	}
+	if strings.Contains(stderr, "task 打开游戏") {
+		t.Errorf("the preset started the next task after a non-task failure:\n%s", stderr)
 	}
 }
 

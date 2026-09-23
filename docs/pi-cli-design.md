@@ -191,7 +191,9 @@ maactl [global flags] <group> [subcommand] [arguments] [flags]
 按 `preset.task` 数组顺序运行其中 `enabled != false` 的 task：
 
 - 每个 task 单独计算 option（preset 值 > 默认值；命令行 `--option` 只覆盖该 task 实际引用的同名 option）；
-- 前一个 task 失败即停止，`--continue-on-error` 改为继续并最后汇总非零退出；
+- 前一个 task 失败即停止，`--continue-on-error` 改为继续并最后汇总非零退出；`-k` 只覆盖
+  「task 运行后失败」（退出码 6），中断（8）、超时（7）与选择/资源/控制器/pretask 错误一律
+  立即以各自的退出码结束整次运行；
 - `--dry-run` 只打印将要按顺序执行的 task 与各自 override。
 
 ### 6.3 `run node <node-name>`

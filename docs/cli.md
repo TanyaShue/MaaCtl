@@ -193,7 +193,7 @@ maactl run -n <node-name>           # 等价 run node
 | 控制 | `-sa` | `--stop-after <duration>` | 运行指定时长后停止并视为成功（调试用） |
 | 控制 | `-sto` | `--stop-timeout <duration>` | 等待原任务与停止任务结束的上限，默认 `8s` |
 | 控制 | `-na` / `-al` | `--no-agent` / `--agent-log <term\|off\|dir>` | 是否启动 agent、agent 输出去向 |
-| 控制 | `-k` / `-coe` | `--continue-on-error` | `run preset` 中某个 task 失败后继续 |
+| 控制 | `-k` / `-coe` | `--continue-on-error` | `run preset` 中某个 task 失败后继续（中断等其它错误仍终止） |
 
 平台专属的目标选项（`--win32-*`、`--gamepad-type`、`--macos-*`、`--playcover-*`、`--linux-*`）
 在任何平台上都会出现在帮助里，方便同一份脚本跨平台复用；不属于当前平台的控制器类型不会被创建，
@@ -249,6 +249,9 @@ maactl run task "常规作战" -if D:\projects\demo `
 ### `run preset`
 
 按 preset 的 `task` 数组顺序运行 `enabled != false` 的 task；前一个失败即停止（除非 `-k`）。
+`-k/--continue-on-error` 只覆盖「task 运行后失败」（退出码 6）这一种情况：中断（8）、
+超时（7），以及参数/选择（2）、资源（3）、控制器（4）、pretask（5）的错误都会立即以
+各自的退出码结束整次运行，不会被当成"继续下一个 task"的理由。
 命令行 `-opt` 只覆盖该 task 实际引用的同名配置项。
 
 ```powershell
