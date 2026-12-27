@@ -204,9 +204,8 @@ func (r *Resolution) Values() map[string]any {
 	return out
 }
 
-// Resolve evaluates global_option, resource.option, controller.option,
-// task.option, the task's own pipeline_override, and the caller's extra
-// override, in the protocol's order, producing both the audit trail
+// Resolve applies the option layers over the task's static pipeline_override,
+// then applies the caller's extra override. It returns both the audit trail
 // (Selections/Contributions) and the final Pipeline override.
 func (l *Loaded) Resolve(req Request) (*Resolution, error) {
 	r := &resolver{
@@ -308,6 +307,14 @@ func (l *Loaded) optionLayers(controllerName, resName string, task *Task) []laye
 func (r *resolver) resolve() error {
 	r.layers = r.valueLayers()
 
+	if r.req.Task != nil && r.req.Task.Override != nil {
+		fragment, err := toPipeline(r.req.Task.Override, "task.pipeline_override")
+		if err != nil {
+			return err
+		}
+		r.addContribution("task.pipeline_override", SourceDefault, fragment)
+	}
+
 	for _, layer := range r.project.optionLayers(r.req.ControllerName, r.req.ResourceName, r.req.Task) {
 		for _, name := range layer.names {
 			if err := r.resolveOption(name, layer.layer, nil, "", 0); err != nil {
@@ -316,13 +323,6 @@ func (r *resolver) resolve() error {
 		}
 	}
 
-	if r.req.Task != nil && r.req.Task.Override != nil {
-		fragment, err := toPipeline(r.req.Task.Override, "task.pipeline_override")
-		if err != nil {
-			return err
-		}
-		r.addContribution("task.pipeline_override", SourceDefault, fragment)
-	}
 	if len(r.req.ExtraOverride) > 0 {
 		r.addContribution("override", SourceCLI, r.req.ExtraOverride)
 	}

@@ -181,7 +181,7 @@ maactl [global flags] <group> [subcommand] [arguments] [flags]
 2. 解析 controller（命令行 → 配置 → 唯一项）；
 3. 解析 resource（命令行 → 配置 → 第一个与 controller 兼容项）；
 4. 检查 `task.controller` / `task.resource` 限制，不满足即失败（没有 `--force`，避免用错资源跑专服任务）；
-5. 计算 option 覆盖（§7），合并 `task.pipeline_override` 与 CLI override；
+5. 以 `task.pipeline_override` 为基础，依次合并 option 覆盖（§7）与 CLI override；
 6. 非 `--dry-run`：执行 pretask → 加载资源（校验 hash）→ 启动并连接 agent（注入 `PI_*`）→ 连接控制器 → `PostTask(entry, override)`。
 
 任务名解析顺序：`name` 精确匹配 → `label`（当前语言，解析后）精确匹配 → 大小写不敏感`name`匹配。
@@ -240,16 +240,16 @@ option.default_case / inputs[].default / hotkeys[].default
 ### 7.4 override 合并
 
 ```text
-global_option（按声明顺序）
+task.pipeline_override
+→ global_option（按声明顺序）
 → resource.option
 → controller.option
 → task.option
-→ task.pipeline_override
 → --override / --override-file
 ```
 
-合并规则沿用 MaaFramework 资源覆盖语义：**按 Pipeline 节点名合并节点对象，节点内的同名顶层字段
-由后者整体替换（数组整体替换，不做元素级合并）**。
+按 Pipeline 节点名合并节点对象。节点的 `attach` 对象按键合并，后者覆盖同名键的整个值，
+保留其余键。其他同名顶层字段（含数组）由后者整体替换。
 
 `input`/`hotkey` 的 `pipeline_override` 是模板：字符串里的 `{字段名}` 按 `pipeline_type`
 转成 `string`/`int`/`bool`；hotkey 支持 `{名}`、`{名}.primary`、`{名}.modifier1`、`{名}.modifier2`，

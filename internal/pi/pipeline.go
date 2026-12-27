@@ -12,10 +12,8 @@ type Pipeline = map[string]any
 // value. It matches the mask used for Selection.MaskedValue.
 const maskedSecret = "******"
 
-// MergePipeline merges src into dst following MaaFramework's resource override
-// semantics: node objects merge by node name, and within a node the same
-// top-level field is replaced by src as a whole (arrays included). dst is
-// mutated and returned so merges can be chained.
+// MergePipeline merges src into dst by node name. The attach object merges by
+// key; other fields are replaced as a whole. It returns dst for chaining.
 func MergePipeline(dst, src Pipeline) Pipeline {
 	if dst == nil {
 		dst = Pipeline{}
@@ -31,6 +29,16 @@ func MergePipeline(dst, src Pipeline) Pipeline {
 			dstNode = map[string]any{}
 		}
 		for field, fieldValue := range srcNode {
+			if field == "attach" {
+				base, _ := asObject(dstNode[field])
+				patch, _ := asObject(fieldValue)
+				if base != nil && patch != nil {
+					for key, item := range patch {
+						base[key] = CloneJSON(item)
+					}
+					continue
+				}
+			}
 			dstNode[field] = CloneJSON(fieldValue)
 		}
 		dst[node] = dstNode

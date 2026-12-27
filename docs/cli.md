@@ -285,11 +285,13 @@ maactl run node Login -pa D:\pkg\resource -e all
 
 ```text
 资源：resource.path[0..n] → controller.attach_resource_path[*] → --overlay[*]
-覆盖：global_option → resource.option → controller.option → task.option
-      → task.pipeline_override → --override / --override-file
+覆盖：task.pipeline_override → global_option → resource.option → controller.option
+      → task.option → --override / --override-file
 ```
 
-同一节点内的同名顶层字段由后者整体替换（数组整体替换）。`resource.hash` 在加载完
+任务的 `pipeline_override` 提供基础值，选项和显式覆盖可以依次修改这些值。
+同一节点的 `attach` 对象按键合并，后者覆盖同名键的整个值，保留其余键。
+其他同名顶层字段（含数组）整体替换。`resource.hash` 在加载完
 `resource.path` 后、加载 `attach_resource_path` 之前校验。
 
 ### pretask 与 agent
