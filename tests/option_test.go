@@ -2,6 +2,7 @@ package tests
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -453,8 +454,54 @@ func TestHotkeyKeyCodeSnapshot(t *testing.T) {
 	}
 }
 
-// TestOverrideMergesTopLevelFields pins MaaFramework's merge semantics: node
-// objects merge, but a field present in both is replaced as a whole.
+// A task's static fields supply defaults. Options can change them, and the
+// explicit command-line override still has the last word.
+func TestTaskOverridePrecedence(t *testing.T) {
+	project, task := loadFixture(t, `{
+		"interface_version": 2,
+		"task": [{"name": "t", "entry": "E", "option": ["mode"],
+			"pipeline_override": {"E": {"enabled": false, "timeout": 3000}}}],
+		"option": {"mode": {"type": "select", "cases": [
+			{"name": "on", "pipeline_override": {"E": {"enabled": true}}}
+		]}}
+	}`)
+	req := pi.Request{Task: task, CLI: map[string]any{"mode": "on"}}
+	r := resolveOK(t, project, req)
+	node := r.Override["E"].(map[string]any)
+	if node["enabled"] != true || node["timeout"] != float64(3000) {
+		t.Errorf("option over task = %#v", node)
+	}
+	req.ExtraOverride = pi.Pipeline{"E": map[string]any{"enabled": false}}
+	r = resolveOK(t, project, req)
+	if r.Override["E"].(map[string]any)["enabled"] != false {
+		t.Errorf("explicit override lost: %#v", r.Override)
+	}
+}
+
+// Two independent options can contribute to the same node's attach object.
+// Only its immediate keys merge; other object fields are replaced as usual.
+func TestMergePipelineAttach(t *testing.T) {
+	dst := pi.Pipeline{"E": map[string]any{
+		"attach": map[string]any{"weight": "1.25", "settings": map[string]any{"old": true}},
+		"action": map[string]any{"type": "Click", "param": map[string]any{"target": true}},
+	}}
+	settings := map[string]any{"new": true}
+	src := pi.Pipeline{"E": map[string]any{
+		"attach": map[string]any{"upload": false, "settings": settings},
+		"action": map[string]any{"type": "DoNothing"},
+	}}
+	got := pi.MergePipeline(dst, src)["E"]
+	settings["new"] = false // Mutating the source must not change the result.
+	want := map[string]any{
+		"attach": map[string]any{"weight": "1.25", "upload": false, "settings": map[string]any{"new": true}},
+		"action": map[string]any{"type": "DoNothing"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("merged node = %#v, want %#v", got, want)
+	}
+}
+
+// Node objects merge, but ordinary fields are replaced as a whole.
 func TestOverrideMergesTopLevelFields(t *testing.T) {
 	dst := pi.Pipeline{"task1": map[string]any{"enabled": false, "recognition": "DirectHit", "next": []any{"T1", "T2"}}}
 	src := pi.Pipeline{"task1": map[string]any{"enabled": true, "action": "Click", "next": []any{"T3"}}}
